@@ -420,7 +420,5 @@ void ThemeLoader::loadKeys(MainWidget *vPart, const QDomNode& wNode)
     vPart->setBaseSize(max_sx, max_sy);
 
     emit partLoaded(vPart, total_rows, total_cols);
-
 }
-
 #include "themeloader.moc"

@@ -41,7 +41,7 @@
     <part name="main">
 
       <row height="FKey">
-        <key code="9" width="Esc" height="FKey" label="Esc" colorGroup="other"/>
+        <key code="9" width="Esc" height="FKey" label="Esc" colorGroup="function"/>
         <spacing width="Esc" />
         <key code="67" width="FKey" height="FKey" label="F1" colorGroup="function"/>
         <key code="68" width="FKey" height="FKey" label="F2" colorGroup="function"/>

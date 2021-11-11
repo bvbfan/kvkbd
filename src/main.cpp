@@ -19,8 +19,6 @@
  * Boston, MA 02110-1301, USA.
  */
 
-
-
 #include "kvkbdapp.h"
 #include <KAboutData>
 #include <KLocalizedString>
@@ -31,55 +29,19 @@
 static const char description[] =
     I18N_NOOP("A virtual keyboard for KDE");
 
-static QString version = QStringLiteral("0.7.2");
-
-#include <X11/Xlib.h>
-
-void findLoginWindow()
-{
-	unsigned int numkids, i,mapped,scrn;
-	Window r, p;
-	Window *kids=0;
-	//XWindowAttributes attr;
-	Window root;
-	Display *dipsy=0;
-	char *win_name=0;
-
-	dipsy = XOpenDisplay(0);
-	if (!dipsy)return;
-
-	scrn = DefaultScreen(dipsy);
-	root = RootWindow(dipsy, scrn);
-
-	mapped = 0;
-	XQueryTree(dipsy, root, &r, &p, &kids, &numkids);
-
-
-	for (i = 0; i < numkids;  ++i)
-	{
-        XFetchName(dipsy, kids[i], &win_name);
-        QString c(win_name);
-
-        if (c == "kvkbd.login") {
-            long wid = kids[i];
-            XDestroyWindow(dipsy,wid);
-            XFlush(dipsy);
-            i=numkids;
-        }
-        XFree(win_name);
-	}
-	XCloseDisplay(dipsy);
-}
+static QString version = QStringLiteral("0.8.0");
 
 int main(int argc, char **argv)
 {
     KvkbdApp app(argc, argv);
 
     KAboutData about(QStringLiteral("kvkbd"), i18n("Kvkbd"), version, i18n(description),
-                     KAboutLicense::LGPL_V3, i18n("(C) 2007-2014 The Kvkbd Developers"));
-    about.addAuthor(i18n("Todor Gyumyushev"), i18n("Original Author"), "yodor1@gmail.com");
+                     KAboutLicense::LGPL_V3, i18n("(C) 2007-2021 The Kvkbd Developers"));
+    about.addAuthor(i18n("Todor Gyumyushev"), i18n("Original author"), "yodor1@gmail.com");
     about.addAuthor(i18n("Guillaume Martres"), i18n("KDE4 port"), "smarter@ubuntu.com");
-    about.setProgramIconName("preferences-desktop-keyboard");
+    about.addAuthor(i18n("Anthony Fieroni"), i18n("KDE5 port"), "bvbfan@abv.bg");
+    about.addAuthor(i18n("Fredrick R. Brennan"), i18n("Wayland port"), "copypaste@kittens.ph");
+    app.setWindowIcon(QIcon(KVKBD_ICON));
 
     KAboutData::setApplicationData(about);
 
@@ -91,12 +53,7 @@ int main(int argc, char **argv)
     parser.addOption(loginhelper);
     parser.process(app);
 
-    bool is_login = parser.isSet(loginhelper);
-    if (!is_login) {
-        findLoginWindow();
-    }
-
-    app.initGui(is_login);
+    app.initGui();
 
     return app.exec();
 }

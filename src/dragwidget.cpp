@@ -1,22 +1,15 @@
 #include "dragwidget.h"
 
+#include <QApplication>
 #include <QPainter>
 #include <QStyleOption>
 #include <QStylePainter>
-#include <QX11Info>
+#include <QWindow>
 
-#include <iostream>
-using namespace std;
-
-
-#include <X11/Xatom.h>
-#include <X11/Xlib.h>
-
-#include <fixx11h.h>
-
+#include <KWindowSystem>
 
 DragWidget::DragWidget(QWidget *parent) :
-    QWidget(parent),  dragged(false), moved(false), locked(false)
+    QWidget(parent), dragged(false), moved(false), locked(false)
 {
     setAttribute(Qt::WA_TranslucentBackground);
 }
@@ -27,17 +20,6 @@ DragWidget::~DragWidget()
 
 void DragWidget::blurBackground(bool blurEnabled)
 {
-    this->setProperty("blurBackground", QVariant(blurEnabled));
-
-    Display *dpy = QX11Info::display();
-    Atom net_wm_blur_region = XInternAtom(dpy, "_KDE_NET_WM_BLUR_BEHIND_REGION", False);
-
-    if (blurEnabled) {
-        XChangeProperty(dpy, this->winId(), net_wm_blur_region, XA_CARDINAL, 32, PropModeReplace, 0, 0);
-    } else {
-      XDeleteProperty(dpy, this->winId(), net_wm_blur_region);
-    }
-    repaint();
 }
 void DragWidget::setLocked(bool locked)
 {
@@ -83,6 +65,24 @@ void DragWidget::paintEvent(QPaintEvent *)
 }
 
 void DragWidget::toggleVisibility()
+{
+    KWindowSystem::isPlatformWayland() ? this->toggleVisibilityWayland() : this->toggleVisibilityX11();
+}
+
+void DragWidget::toggleVisibilityWayland()
+{
+    if (!visible) {
+        KWindowSystem::setType( this->windowHandle()->winId(), NET::WindowType::OnScreenDisplay );
+        KWindowSystem::activateWindow( this->windowHandle()->winId(), 0 );
+        show();
+    } else {
+        KWindowSystem::setType( this->windowHandle()->winId(), NET::WindowType::Normal );
+        showMinimized();
+    }
+    visible = !visible;
+}
+
+void DragWidget::toggleVisibilityX11()
 {
     if (isMinimized()) {
         showNormal();

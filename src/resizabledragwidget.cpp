@@ -22,17 +22,13 @@
 
 #include <QPoint>
 #include <QPainter>
-
 #include <QMouseEvent>
+#include <QWindow>
 
+#include <KWindowSystem>
 
 #include <iostream>
 using namespace std;
-
-ResizableDragWidget::ResizableDragWidget(QWidget *parent) :
-    DragWidget(parent), doResize(false)
-{
-}
 
 ResizableDragWidget::~ResizableDragWidget()
 {
@@ -40,8 +36,11 @@ ResizableDragWidget::~ResizableDragWidget()
 
 void ResizableDragWidget::mousePressEvent(QMouseEvent * ev)
 {
-//     cout << "ResizableDragWidget::mousePressEvent" << endl;
+    // cout << "ResizableDragWidget::mousePressEvent" << endl;
 
+    KWindowSystem::setType( this->windowHandle()->winId(), NET::WindowType::Normal );
+    QWindow* qw = this->windowHandle();
+    qw->startSystemMove();
     DragWidget::mousePressEvent(ev);
 
     if (dragPoint.x() > width() - 20 && dragPoint.x() < width() && dragPoint.y() > height() - 20 && dragPoint.y() < height()) {
@@ -53,8 +52,9 @@ void ResizableDragWidget::mousePressEvent(QMouseEvent * ev)
 
 void ResizableDragWidget::mouseMoveEvent(QMouseEvent * ev)
 {
-//     cout << "ResizableDragWidget::mouseMoveEvent | Resize: " << doResize << " | Dragged: " << dragged << endl;
+    // cout << "ResizableDragWidget::mouseMoveEvent | Resize: " << doResize << " | Dragged: " << dragged << endl;
 
+    KWindowSystem::setType( this->windowHandle()->winId(), NET::WindowType::OnScreenDisplay );
     DragWidget::mouseMoveEvent(ev);
 
     if (!doResize) return;
@@ -88,5 +88,4 @@ void ResizableDragWidget::paintEvent(QPaintEvent *ev)
         p.drawLine(width() - 19 + a, height() - 2, width() - 2, height() - 19 + a);
     }
 }
-
 #include "resizabledragwidget.moc"

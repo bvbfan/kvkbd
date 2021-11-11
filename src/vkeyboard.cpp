@@ -18,6 +18,7 @@
  */
 
 #include "vkeyboard.h"
+#include "vkeyboard.moc"
 
 VKeyboard::VKeyboard(QObject *parent) : QObject(parent)
 {
@@ -26,5 +27,3 @@ VKeyboard::VKeyboard(QObject *parent) : QObject(parent)
 VKeyboard::~VKeyboard()
 {
 }
-
-#include "vkeyboard.moc"

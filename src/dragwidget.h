@@ -10,8 +10,10 @@ class DragWidget : public QWidget
     Q_OBJECT
 
 public:
-    DragWidget(QWidget *parent = 0);
+    DragWidget(QWidget *parent);
     ~DragWidget();
+    void toggleVisibilityX11();
+    void toggleVisibilityWayland();
 
 public slots:
     void toggleVisibility();
@@ -33,6 +35,7 @@ protected:
     bool dragged;
     bool moved;
     bool locked;
+    bool visible = true;
 
 signals:
     void widgetShown();
