@@ -18,8 +18,6 @@ public:
     explicit MainWidget(QWidget *parent = 0);
     void setBaseSize(int w, int h);
 
-signals:
-
 public slots:
     void textSwitch(bool);
     void updateLayout(int index, QString layout_name);
@@ -29,6 +27,8 @@ public slots:
 protected:
     virtual void resizeEvent(QResizeEvent *ev);
     QSize bsize;
+signals:
+
 };
 
 #endif // MAINWIDGET_H

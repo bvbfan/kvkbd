@@ -31,6 +31,9 @@
 #include <QAction>
 #include <QFileInfo>
 #include <QDir>
+#include <QWindow>
+#include <QX11Info>
+#include <QDesktopWidget>
 
 #include <KAboutData>
 #include <KConfig>
@@ -38,13 +41,8 @@
 #include <KSharedConfig>
 #include <KToggleAction>
 #include <KHelpMenu>
-
 #include <KLocalizedString>
-
-#include <X11/Xatom.h>
-#include <X11/Xlib.h>
-
-#include <fixx11h.h>
+#include <KWindowSystem>
 
 QList<VButton*> modKeys;
 
@@ -54,12 +52,11 @@ using namespace std;
 #define DEFAULT_WIDTH 	640
 #define DEFAULT_HEIGHT 	210
 
+#include "waylandkeyboard.h"
 #include "x11keyboard.h"
 
-
-void KvkbdApp::initGui(bool loginhelper)
+void KvkbdApp::initGui()
 {
-    is_login = loginhelper;
     signalMapper = new QSignalMapper(this);
     connect(signalMapper, SIGNAL(mapped(const QString &)), this, SLOT(buttonAction(const QString &)));
 
@@ -69,16 +66,6 @@ void KvkbdApp::initGui(bool loginhelper)
 
     KConfigGroup cfg(KSharedConfig::openConfig(), "General");
 
-    if (!is_login) {
-        widget->setAttribute(Qt::WA_ShowWithoutActivating);
-        widget->setAttribute(Qt::WA_DeleteOnClose, false);
-    }
-
-    widget->setWindowFlags( Qt::ToolTip | Qt::FramelessWindowHint | Qt::X11BypassWindowManagerHint );
-
-    dock = new KbdDock(widget->winId());
-    connect(dock, SIGNAL(requestVisibility()), widget, SLOT(toggleVisibility()));
-
     tray = new KbdTray(widget);
     connect(tray, SIGNAL(requestVisibility()), widget, SLOT(toggleVisibility()));
 
@@ -86,7 +73,16 @@ void KvkbdApp::initGui(bool loginhelper)
     layout->setContentsMargins(0,0,0,0);
     widget->setLayout(layout);
 
-    xkbd = new X11Keyboard(this);
+    if (QX11Info::isPlatformX11()) {
+        xkbd = new X11Keyboard(this);
+        widget->setWindowFlags( Qt::ToolTip | Qt::FramelessWindowHint | Qt::X11BypassWindowManagerHint );
+    } else if (KWindowSystem::isPlatformWayland()) {
+        xkbd = new WaylandKeyboard(this);
+        widget->setWindowFlags( Qt::FramelessWindowHint );
+    } else {
+        cout << "Not X11 or Wayland??" << endl;
+        std::exit(1);
+    }
 
     themeLoader = new ThemeLoader(widget);
     connect(themeLoader, SIGNAL(partLoaded(MainWidget*, int, int)), this, SLOT(partLoaded(MainWidget*, int, int)));
@@ -112,16 +108,7 @@ void KvkbdApp::initGui(bool loginhelper)
     cmenu->addAction(blurBackgroundAction);
     widget->blurBackground(blur);
     connect(blurBackgroundAction,SIGNAL(triggered(bool)), widget, SLOT(blurBackground(bool)));
-    dock->blurBackground(blur);
-    connect(blurBackgroundAction,SIGNAL(triggered(bool)), dock, SLOT(blurBackground(bool)));
     widget->blurBackground(blur);
-    dock->blurBackground(blur);
-
-    bool dockVisible = cfg.readEntry("showdock", QVariant(false)).toBool();
-    KToggleAction *showDockAction = new KToggleAction(i18nc("@action:inmenu", "Show Dock"), this);
-    showDockAction->setChecked(dockVisible);
-    cmenu->addAction(showDockAction);
-    connect(showDockAction,SIGNAL(triggered(bool)), dock, SLOT(setVisible(bool)));
 
     bool isLocked = cfg.readEntry("locked", QVariant(false)).toBool();
     KToggleAction *lockOnScreenAction = new KToggleAction(i18nc("@action:inmenu", "Lock on Screen"), this);
@@ -144,7 +131,6 @@ void KvkbdApp::initGui(bool loginhelper)
     themeLoader->findColorStyles(colors, colorsFilename);
     cmenu->addMenu(colors);
     connect(themeLoader, SIGNAL(colorStyleChanged()), widget, SLOT(repaint()));
-    connect(themeLoader, SIGNAL(colorStyleChanged()), dock, SLOT(repaint()));
 
     KHelpMenu *helpMenu = new KHelpMenu(widget, KAboutData::applicationData());
     cmenu->addMenu((QMenu*)helpMenu->menu());
@@ -161,12 +147,10 @@ void KvkbdApp::initGui(bool loginhelper)
     QDesktopWidget *pDesktop = QApplication::desktop();
 
     QRect screenGeometry = pDesktop->availableGeometry(pDesktop->underMouse());
-    qDebug() << "ScreenGeometry: " << screenGeometry;
 
     QPoint bottomRight = screenGeometry.bottomRight()-QPoint(defaultSize.width(), defaultSize.height());
 
     QRect widgetGeometry(bottomRight, defaultSize);
-    qDebug() << "widgetGeometry: " << widgetGeometry;
 
     QRect c_geometry = cfg.readEntry("geometry", widgetGeometry);
     if (!screenGeometry.contains(c_geometry, true)) {
@@ -175,48 +159,32 @@ void KvkbdApp::initGui(bool loginhelper)
     widget->setGeometry(c_geometry);
 
     QPoint pos = c_geometry.topLeft();
-    pos.setY(pos.y()-dock->height());
-
-    QRect dockGeometry(pos, dock->size());
-
-    QRect c_dock_geometry = cfg.readEntry("dockGeometry", dockGeometry);
-    if (!screenGeometry.contains(c_dock_geometry, true)) {
-        c_dock_geometry = dockGeometry;
-    }
-    dock->setGeometry(c_dock_geometry);
 
     widget->show();
+
+    if (KWindowSystem::isPlatformWayland()) {
+        KWindowSystem::setType( widget->windowHandle()->winId(), NET::WindowType::OnScreenDisplay );
+        KWindowSystem::setState( widget->windowHandle()->winId(), NET::SkipTaskbar | NET::SkipSwitcher );
+    }
 
     bool extensionVisible = cfg.readEntry("extentVisible", QVariant(true)).toBool();
     if (!extensionVisible) {
         toggleExtension();
     }
 
-    setQuitOnLastWindowClosed (is_login);
+    setQuitOnLastWindowClosed(false);
 
     connect(this, SIGNAL(aboutToQuit()), this, SLOT(storeConfig()));
     emit fontUpdated(widget->font());
 
-    if (dockVisible && !is_login) {
-        dock->show();
-    }
-
     xkbd->start();
 
-    if (!is_login) {
-        bool vis = cfg.readEntry("visible", QVariant(true)).toBool();
-        if (!vis ) {
-            widget->showMinimized();
-        }
-        widget->setWindowTitle("kvkbd");
-        tray->show();
-    } else {
-        QTimer *timer = new QTimer(this);
-        timer->setInterval(1000);
-        connect(timer, SIGNAL(timeout()), widget, SLOT(raise()));
-        timer->start();
-        widget->setWindowTitle("kvkbd.login");
+    bool vis = cfg.readEntry("visible", QVariant(true)).toBool();
+    if (!vis ) {
+        widget->showMinimized();
     }
+    widget->setWindowTitle("kvkbd");
+    tray->show();
 }
 
 KvkbdApp::~KvkbdApp()
@@ -231,9 +199,6 @@ void KvkbdApp::storeConfig()
     cfg.writeEntry("geometry", widget->geometry());
     cfg.writeEntry("locked", widget->isLocked());
     cfg.writeEntry("stickyModKeys", widget->property("stickyModKeys"));
-
-    cfg.writeEntry("showdock", dock->isVisible());
-    cfg.writeEntry("dockGeometry", dock->geometry());
 
     cfg.writeEntry("layout", widget->property("layout"));
     cfg.writeEntry("colors", widget->property("colors"));
@@ -351,9 +316,7 @@ void KvkbdApp::keyProcessComplete(unsigned int)
 void KvkbdApp::buttonAction(const QString &action)
 {
     if (QString::compare(action , "toggleVisibility")==0) {
-        if (!is_login) {
-            widget->toggleVisibility();
-        }
+        widget->toggleVisibility();
     } else if (QString::compare(action , "toggleExtension")==0) {
         toggleExtension();
     } else if (QString::compare(action, "shiftText")==0) {

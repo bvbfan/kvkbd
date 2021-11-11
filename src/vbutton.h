@@ -8,7 +8,7 @@
 #include <QMouseEvent>
 #include <QTimer>
 #include <QDomNode>
-#include "x11keyboard.h"
+#include "waylandkeyboard.h"
 
 class VButton : public QPushButton
 {

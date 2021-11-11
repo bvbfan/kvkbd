@@ -20,6 +20,8 @@
 #ifndef KVKBDAPP_H
 #define KVKBDAPP_H
 
+#define KVKBD_ICON "preferences-desktop-keyboard"
+
 #include <QAction>
 #include <QApplication>
 #include <QSignalMapper>
@@ -32,7 +34,6 @@
 #include "kbdtray.h"
 #include "vbutton.h"
 #include "themeloader.h"
-#include "kbddock.h"
 #include "vkeyboard.h"
 
 class KvkbdApp : public QApplication
@@ -43,7 +44,7 @@ public:
     using QApplication::QApplication;
     ~KvkbdApp();
 
-    void initGui(bool loginhelper = false);
+    void initGui();
 
 public slots:
     void keyProcessComplete(unsigned int);
@@ -77,8 +78,6 @@ protected:
     QMap<QString, VButton*> actionButtons;
 
     ThemeLoader *themeLoader = nullptr;
-
-    KbdDock *dock = nullptr;
 
     VKeyboard *xkbd = nullptr;
 

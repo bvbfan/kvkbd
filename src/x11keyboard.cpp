@@ -203,7 +203,8 @@ void X11Keyboard::textForKeyCode(unsigned int keyCode,  ButtonText& text)
 
     int keysyms_per_keycode = 0;
 
-    KeySym *keysym = XGetKeyboardMapping (QX11Info::display(), button_code, 1, &keysyms_per_keycode);
+    Display *disp = XOpenDisplay(":1");
+    KeySym *keysym = XGetKeyboardMapping (disp, button_code, 1, &keysyms_per_keycode);
 
     int index_normal = layout_index * 2;
     int index_shift = index_normal + 1;

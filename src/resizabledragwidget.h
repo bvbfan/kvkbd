@@ -8,7 +8,8 @@ class ResizableDragWidget : public DragWidget
     Q_OBJECT
 
 public:
-    explicit ResizableDragWidget(QWidget *parent = 0);
+    QApplication *app;
+    explicit ResizableDragWidget(QWidget *parent) : DragWidget(parent), doResize(false) {};
     ~ResizableDragWidget();
 
 protected:
@@ -19,7 +20,6 @@ protected:
 
     bool doResize;
 };
-
 
 
 #endif // RESIZABLEDRAGWIDGET_H
