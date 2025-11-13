@@ -1,7 +1,7 @@
 /*
  * <one line to give the library's name and an idea of what it does.>
  * Copyright (C) 2014 Todor Gyumyushev <yodor1@gmail.com>
- * Copyright (C) 2020–2023 Anthony Fieroni, Fredrick R. Brennan and Kvkbd Developers
+ * Copyright (C) 2020–2025 Anthony Fieroni, Fredrick R. Brennan, b606 and Kvkbd Developers
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -37,15 +37,18 @@
 #include "vbutton.h"
 extern QList<VButton *> modKeys;
 
+#include "kbdlayout.h"
+
 X11Keyboard::X11Keyboard(QObject *parent): VKeyboard(parent)
 {
+    KbdLayout::registerMetaType();
     QString service = QLatin1String("");
     QString path = QLatin1String("/Layouts");
     QString interface = QLatin1String("org.kde.KeyboardLayouts");
 
     QDBusConnection session = QDBusConnection::sessionBus();
 
-    session.connect(service, path, interface, QLatin1String("currentLayoutChanged"), this, SLOT(layoutChanged()));
+    session.connect(service, path, interface, QLatin1String("layoutChanged"), this, SLOT(layoutChanged()));
     session.connect(service, path, interface, QLatin1String("layoutListChanged"), this, SLOT(constructLayouts()));
 
     constructLayouts();
@@ -73,16 +76,16 @@ void X11Keyboard::constructLayouts()
 {
     QDBusInterface iface(QLatin1String("org.kde.keyboard"), QLatin1String("/Layouts"), QLatin1String("org.kde.KeyboardLayouts"), QDBusConnection::sessionBus());
 
-    QDBusReply<QStringList> reply = iface.call(QLatin1String("getLayoutsList"));
+    QDBusReply<QList<KbdLayout>> reply = iface.call(QLatin1String("getLayoutsList"));
     if (reply.isValid()) {
 
-        QStringList lst = reply.value();
+        QList<KbdLayout> lst = reply.value();
         layouts.clear();
 
-        QListIterator<QString> itr(lst);
+        QListIterator<KbdLayout> itr(lst);
 
         while (itr.hasNext()) {
-            QString layout_name = itr.next();
+            QString layout_name = itr.next().shortName();
             layouts << layout_name;
         }
     }
@@ -173,14 +176,10 @@ void X11Keyboard::layoutChanged()
 
     QDBusInterface iface(QLatin1String("org.kde.keyboard"), QLatin1String("/Layouts"), QLatin1String("org.kde.KeyboardLayouts"), QDBusConnection::sessionBus());
 
-    QDBusReply<QString> reply = iface.call(QLatin1String("getCurrentLayout"));
+    QDBusReply<uint> reply = iface.call(QLatin1String("getLayout"));
 
     if (reply.isValid()) {
-
-        QString current_layout = reply.value();
-
-        layout_index = layouts.indexOf(current_layout);
-
+        layout_index = (int) reply.value();
         Q_EMIT layoutUpdated(layout_index, layouts.at(layout_index));
     } else {
         layout_index = 0;
@@ -196,17 +195,11 @@ void X11Keyboard::textForKeyCode(unsigned int keyCode,  ButtonText& text)
 
     KeyCode button_code = keyCode;
 
-    int keysyms_per_keycode = 0;
-
     Display *display = XOpenDisplay(nullptr);
-    KeySym *keysym = XGetKeyboardMapping(display, button_code, 1, &keysyms_per_keycode);
 
-    int index_normal = layout_index * 2;
-    int index_shift = index_normal + 1;
-
-    KeySym normal = keysym[index_normal];
-    KeySym shift = keysym[index_shift];
-
+    // layout_index cycles around the first four layouts on X11 (Plasma keyboard kcm can define more layouts)
+    KeySym normal = XkbKeycodeToKeysym( display, button_code, layout_index, 0);
+    KeySym shift  = XkbKeycodeToKeysym( display, button_code, layout_index, 1);
 
     long int ret = kconvert.convert(normal);
     long int shiftRet = kconvert.convert(shift);
@@ -220,6 +213,5 @@ void X11Keyboard::textForKeyCode(unsigned int keyCode,  ButtonText& text)
     text.append(normalText);
     text.append(shiftText);
 
-    XFree((char *) keysym);
     XCloseDisplay(display);
 }
