@@ -9,6 +9,7 @@
 #include <QSize>
 #include <QString>
 #include <QTimer>
+
 #include "vkeyboard.h"
 
 class VButton : public QPushButton
@@ -22,6 +23,7 @@ public:
 
     void reposition(const QSize &baseSize, const QSize &size);
     QRect VRect();
+    QString toString();
 
     unsigned int getKeyCode();
     void setKeyCode(unsigned int keyCode);
@@ -35,6 +37,7 @@ public:
     void nextText();
     void setCaps(bool mode);
     void setShift(bool mode);
+    void setShiftLevel3(bool mode);
 
 Q_SIGNALS:
     void keyClick(unsigned int);
@@ -55,6 +58,7 @@ protected:
 
     bool isCaps;
     bool isShift;
+    bool isShiftLevel3;
 
     static int RepeatShortDelay;
     static int RepeatLongDelay;

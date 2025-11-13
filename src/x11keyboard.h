@@ -21,16 +21,16 @@
 #ifndef X11KEYBOARD_H
 #define X11KEYBOARD_H
 
-#include "keysymconvert.h"
-#include <KF5/KWindowSystem/fixx11h.h>
-
-#include "vkeyboard.h"
 
 #include <QObject>
 #include <QTimer>
 #include <QStringList>
-#include <QChar>
 #include <QMap>
+#include <X11/Xlib.h>
+#include <fixx11h.h>
+
+#include "vkeyboard.h"
+#include "keysymconvert.h"
 
 class X11Keyboard : public VKeyboard
 {
@@ -59,6 +59,7 @@ protected:
     bool queryModKeyState(KeySym keyCode);
     ModifierGroupStateMap groupState;
     QTimer *groupTimer;
+    Display *m_display;
 };
 
 #endif // X11KEYBOARD_H
